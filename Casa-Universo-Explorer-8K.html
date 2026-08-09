@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏠 Casa + 🌌 Universo Explorer 8K</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Orbitron', 'Courier New', monospace;
+            background: #000;
+            color: #0f0;
+            overflow: hidden;
+        }
+        #canvas { display: block; width: 100%; height: 100vh; }
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .ui-panel {
+            position: absolute;
+            background: rgba(0, 20, 0, 0.95);
+            border: 1px solid #00ff00;
+            padding: 12px;
+            pointer-events: all;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.3);
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+        .top-left { top: 10px; left: 10px; max-width: 320px; }
+        .top-right { top: 10px; right: 10px; max-width: 300px; }
+        .bottom-left { bottom: 10px; left: 10px; max-width: 280px; }
+        .bottom-right { bottom: 10px; right: 10px; max-width: 280px; }
+        h2 { color: #00ff00; text-transform: uppercase; font-size: 10px; margin-bottom: 8px; letter-spacing: 2px; border-bottom: 1px solid #00ff00; padding-bottom: 4px; }
+        .param {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 6px 0;
+            font-size: 10px;
+        }
+        .param label { min-width: 90px; color: #0f0; }
+        .param input[type="range"] {
+            flex: 1;
+            height: 3px;
+            background: #003300;
+            border: none;
+            -webkit-appearance: none;
+        }
+        .param input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 8px;
+            height: 8px;
+            background: #00ff00;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .param input[type="range"]::-moz-range-thumb {
+            width: 8px;
+            height: 8px;
+            background: #00ff00;
+            border: none;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .value { color: #00ff88; font-weight: bold; min-width: 35px; text-align: right; }
+        button {
+            background: #004400;
+            border: 1px solid #00ff00;
+            color: #0f0;
+            padding: 6px 10px;
+            margin: 2px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 9px;
+            transition: all 0.2s;
+            border-radius: 4px;
+        }
+        button:hover { background: #00ff00; color: #000; font-weight: bold; }
+        button.active { background: #00ff00; color: #000; box-shadow: 0 0 10px #00ff00; }
+        .stat { color: #00aa00; font-size: 9px; margin: 4px 0; }
+        .stat span { color: #00ff00; }
+        .info-line { color: #00aa00; font-size: 8px; margin: 3px 0; }
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            width: 40px;
+            height: 40px;
+            border: 2px solid #00ff00;
+            border-radius: 50%;
+            opacity: 0.5;
+        }
+        .crosshair::before, .crosshair::after {
+            content: '';
+            position: absolute;
+            background: #00ff00;
+        }
+        .crosshair::before {
+            width: 2px;
+            height: 10px;
+            left: 50%;
+            top: -15px;
+            transform: translateX(-50%);
+        }
+        .crosshair::after {
+            width: 10px;
+            height: 2px;
+            left: -15px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        .location-display {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 20, 0, 0.9);
+            border: 1px solid #00ff00;
+            padding: 8px 16px;
+            border-radius: 6px;
+            pointer-events: none;
+            text-align: center;
+        }
+        .location-name { color: #00ff00; font-weight: bold; font-size: 11px; }
+        .location-coords { color: #00aa00; font-size: 9px; letter-spacing: 1px; }
+        @keyframes scan { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.8; } }
+        .scan { animation: scan 2s infinite; }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div class="crosshair"></div>
+    <div id="hud">
+        <div class="ui-panel top-left">
+            <h2>📺 PANTALLA 8K + 🏠 HOGAR</h2>
+            <div class="param">
+                <label>Brillo:</label>
+                <input type="range" min="0" max="100" value="70" oninput="setScreenBrightness(this.value)">
+                <span class="value" id="bright">70</span>
+            </div>
+            <div class="param">
+                <label>Contraste:</label>
+                <input type="range" min="0" max="200" value="100" oninput="setScreenContrast(this.value)">
+                <span class="value" id="contrast">100</span>
+            </div>
+            <h2 style="margin-top: 12px;">🔊 AUDIO 8D</h2>
+            <div class="param">
+                <label>Vol. Ambiente:</label>
+                <input type="range" min="0" max="100" value="50" oninput="setAmbientVolume(this.value)">
+                <span class="value" id="ambvol">50</span>
+            </div>
+            <div class="param">
+                <label>Reverb Espacial:</label>
+                <input type="range" min="0" max="100" value="60" oninput="setReverb(this.value)">
+                <span class="value" id="reverb">60</span>
+            </div>
+        </div>
+
+        <div class="ui-panel top-right">
+            <h2>🎮 CONTROLES</h2>
+            <div class="info-line">↑ ↓ ← → = Mover</div>
+            <div class="info-line">ESPACIO = Saltar</div>
+            <div class="info-line">R = Rotar Sala</div>
+            <div class="info-line">M = Mapa/Modo</div>
+            <div class="info-line">E = Explorar Espacio</div>
+            <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px;">
+                <button id="modeBtn" class="active" onclick="toggleMode()">🏠 CASA</button>
+                <button onclick="toggleLamp()">💡 LUZ</button>
+                <button onclick="toggleDevice()">📡 DISPOSITIVO</button>
+            </div>
+        </div>
+
+        <div class="ui-panel bottom-left">
+            <h2>📊 ESTADO DEL SISTEMA</h2>
+            <div class="stat">FPS: <span id="fps">60</span></div>
+            <div class="stat">Res: <span id="res">1920x1080</span></div>
+            <div class="stat">Altitud: <span id="altitude">0m</span></div>
+            <div class="stat">Velocidad: <span id="velocity">0.0</span> u/s</div>
+            <div class="stat">Modo: <span id="modeDisplay">Casa 🏠</span></div>
+        </div>
+
+        <div class="ui-panel bottom-right">
+            <h2>🌳 ENTORNO</h2>
+            <div class="info-line">Hora: <span id="timeDisplay">14:00</span></div>
+            <div class="info-line">Clima: <span id="weatherDisplay">Soleado ☀️</span></div>
+            <div class="info-line">Manzanas: <span id="appleCount" class="scan">8</span></div>
+            <div style="display: flex; gap: 4px; margin-top: 6px;">
+                <button onclick="collectApples()">🍎 RECOGER</button>
+                <button onclick="toggleNightMode()">🌙 NOCHE</button>
+            </div>
+        </div>
+
+        <div class="location-display">
+            <div class="location-name" id="locationName">🏠 Tu Casa</div>
+            <div class="location-coords" id="locationCoords">X: 0.0 | Y: 0.0 | Z: 0.0</div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ========== ESCENA PRINCIPAL ==========
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.Fog(0x87ceeb, 200, 500);
+
+        const canvas = document.getElementById('canvas');
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 1.6, 5);
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, precision: 'highp' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFShadowShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+
+        // ========== ILUMINACIÓN ==========
+        const sunLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        sunLight.position.set(50, 60, 40);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 4096;
+        sunLight.shadow.mapSize.height = 4096;
+        sunLight.shadow.camera.far = 300;
+        sunLight.shadow.camera.left = -100;
+        sunLight.shadow.camera.right = 100;
+        sunLight.shadow.camera.top = 100;
+        sunLight.shadow.camera.bottom = -100;
+        scene.add(sunLight);
+
+        const ambLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambLight);
+
+        let lampLight = new THREE.PointLight(0xffdd77, 1.2);
+        lampLight.position.set(-4, 3, -3);
+        lampLight.castShadow = true;
+        lampLight.shadow.mapSize.width = 1024;
+        scene.add(lampLight);
+
+        // ========== MATERIALES PBR ==========
+        const createPBRMaterial = (color, metalness = 0.05, roughness = 0.8) => {
+            return new THREE.MeshStandardMaterial({
+                color, metalness, roughness, side: THREE.FrontSide
+            });
+        };
+
+        const grassMat = createPBRMaterial(0x2d8a2d, 0.0, 0.95);
+        const dirtMat = createPBRMaterial(0x5c4033, 0.1, 0.9);
+        const woodMat = createPBRMaterial(0x8b4513, 0.2, 0.6);
+        const stoneMat = createPBRMaterial(0x808080, 0.3, 0.7);
+
+        // ========== TERRAIN - CÉSPED ==========
+        const grassGeometry = new THREE.PlaneGeometry(200, 200, 64, 64);
+        const grassMesh = new THREE.Mesh(grassGeometry, grassMat);
+        grassMesh.rotation.x = -Math.PI / 2;
+        grassMesh.receiveShadow = true;
+        grassMesh.position.y = 0;
+        scene.add(grassMesh);
+
+        // Agregar detalles al terreno
+        const grassVertices = grassGeometry.attributes.position.array;
+        for (let i = 0; i < grassVertices.length; i += 3) {
+            grassVertices[i + 2] += Math.sin(grassVertices[i] * 0.05) * 0.3 + Math.cos(grassVertices[i + 1] * 0.05) * 0.3;
+        }
+        grassGeometry.attributes.position.needsUpdate = true;
+        grassGeometry.computeVertexNormals();
+
+        // ========== CASA ==========
+        const houseGroup = new THREE.Group();
+
+        const houseBase = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 8), stoneMat);
+        houseBase.position.y = 1.5;
+        houseBase.castShadow = true;
+        houseBase.receiveShadow = true;
+        houseGroup.add(houseBase);
+
+        const roofGeometry = new THREE.ConeGeometry(5, 2.5, 4);
+        const roofMesh = new THREE.Mesh(roofGeometry, createPBRMaterial(0x8b0000, 0.3, 0.7));
+        roofMesh.position.y = 4.2;
+        roofMesh.rotation.y = Math.PI / 4;
+        roofMesh.castShadow = true;
+        roofGroup.add(roofMesh);
+        houseGroup.add(roofGroup);
+
+        const roofGroup = new THREE.Group();
+
+        const doorGeometry = new THREE.PlaneGeometry(1.5, 2.5);
+        const doorMaterial = createPBRMaterial(0x654321, 0.4, 0.5);
+        const door = new THREE.Mesh(doorGeometry, doorMaterial);
+        door.position.set(0, 1.25, 4.05);
+        door.castShadow = true;
+        houseGroup.add(door);
+
+        const window1 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), createPBRMaterial(0x87ceeb, 0.9, 0.3));
+        window1.position.set(-1.5, 2.3, 4.05);
+        houseGroup.add(window1);
+
+        const window2 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), createPBRMaterial(0x87ceeb, 0.9, 0.3));
+        window2.position.set(1.5, 2.3, 4.05);
+        houseGroup.add(window2);
+
+        houseGroup.position.set(0, 0, -15);
+        scene.add(houseGroup);
+
+        // ========== ÁRBOL CON MANZANAS ==========
+        const treeGroup = new THREE.Group();
+
+        const trunkMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1, 4, 16), woodMat);
+        trunkMesh.position.y = 2;
+        trunkMesh.castShadow = true;
+        treeGroup.add(trunkMesh);
+
+        const foliageGeometry = new THREE.IcosahedronGeometry(3, 4);
+        const foliageMesh = new THREE.Mesh(foliageGeometry, createPBRMaterial(0x228b22, 0.05, 0.85));
+        foliageMesh.position.y = 5;
+        foliageMesh.castShadow = true;
+        foliageMesh.receiveShadow = true;
+        treeGroup.add(foliageMesh);
+
+        // Manzanas
+        const apples = [];
+        const applePositions = [
+            { x: 1.5, y: 6, z: 1 },
+            { x: -1.2, y: 6.5, z: -0.8 },
+            { x: 0.8, y: 5.5, z: 2 },
+            { x: -2, y: 6.2, z: 1.5 },
+            { x: 1.2, y: 7, z: -1.2 },
+            { x: -0.5, y: 5.8, z: 0 },
+            { x: 2, y: 6.5, z: -0.5 },
+            { x: -1.5, y: 6, z: 2.2 }
+        ];
+
+        applePositions.forEach((pos, idx) => {
+            const appleMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.4, 16, 16),
+                createPBRMaterial(0xff4444, 0.2, 0.6)
+            );
+            appleMesh.position.set(pos.x, pos.y, pos.z);
+            appleMesh.castShadow = true;
+            appleMesh.receiveShadow = true;
+            treeGroup.add(appleMesh);
+            apples.push({ mesh: appleMesh, collected: false, idx: idx });
+        });
+
+        treeGroup.position.set(12, 0, -25);
+        scene.add(treeGroup);
+
+        // ========== AUDIO 8D ==========
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const masterGain = audioCtx.createGain();
+        masterGain.connect(audioCtx.destination);
+
+        const ambientGain = audioCtx.createGain();
+        const ambientOsc = audioCtx.createOscillator();
+        ambientOsc.frequency.value = 432; // Frecuencia de armonía
+        ambientOsc.type = 'sine';
+        ambientOsc.connect(ambientGain);
+        ambientGain.connect(masterGain);
+        ambientOsc.start();
+
+        // ========== ESTADO DEL JUEGO ==========
+        let state = {
+            screenBrightness: 70,
+            screenContrast: 100,
+            ambientVolume: 0.5,
+            reverbAmount: 0.6,
+            lampOn: true,
+            mode: 'casa', // 'casa' o 'espacio'
+            velocity: new THREE.Vector3(),
+            isMoving: false,
+            rotation: 0,
+            time: 14 * 60, // minutos del día
+            nightMode: false,
+            collectedApples: 0
+        };
+
+        const keys = {};
+        window.addEventListener('keydown', e => {
+            keys[e.key.toLowerCase()] = true;
+            if (e.key === 'r' || e.key === 'R') toggleRotation();
+            if (e.key === 'm' || e.key === 'M') toggleMapMode();
+            if (e.key === 'e' || e.key === 'E') toggleSpaceMode();
+        });
+        window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+        // ========== FUNCIONES ==========
+        function setScreenBrightness(val) {
+            state.screenBrightness = val;
+            document.getElementById('bright').textContent = val;
+            renderer.toneMappingExposure = 0.8 + (val / 100) * 0.8;
+        }
+
+        function setScreenContrast(val) {
+            state.screenContrast = val;
+            document.getElementById('contrast').textContent = val;
+        }
+
+        function setAmbientVolume(val) {
+            state.ambientVolume = val / 100;
+            ambientGain.gain.value = state.ambientVolume * 0.1;
+            document.getElementById('ambvol').textContent = val;
+        }
+
+        function setReverb(val) {
+            state.reverbAmount = val / 100;
+            document.getElementById('reverb').textContent = val;
+        }
+
+        function toggleLamp() {
+            state.lampOn = !state.lampOn;
+            lampLight.intensity = state.lampOn ? 1.2 : 0.1;
+        }
+
+        function toggleDevice() {
+            state.isMoving = !state.isMoving;
+        }
+
+        function collectApples() {
+            apples.forEach(apple => {
+                if (!apple.collected) {
+                    const dist = apple.mesh.position.distanceTo(camera.position);
+                    if (dist < 5) {
+                        apple.collected = true;
+                        apple.mesh.visible = false;
+                        state.collectedApples++;
+                        document.getElementById('appleCount').textContent = 8 - state.collectedApples;
+                    }
+                }
+            });
+        }
+
+        function toggleNightMode() {
+            state.nightMode = !state.nightMode;
+            if (state.nightMode) {
+                scene.background = new THREE.Color(0x001a33);
+                scene.fog.color.set(0x001a33);
+                sunLight.intensity = 0.3;
+                document.getElementById('weatherDisplay').textContent = 'Noche 🌙';
+            } else {
+                scene.background = new THREE.Color(0x87ceeb);
+                scene.fog.color.set(0x87ceeb);
+                sunLight.intensity = 1.2;
+                document.getElementById('weatherDisplay').textContent = 'Soleado ☀️';
+            }
+        }
+
+        function toggleRotation() {
+            houseGroup.rotation.y += Math.PI / 4;
+            treeGroup.rotation.y -= Math.PI / 6;
+        }
+
+        function toggleMapMode() {
+            // Cambiar vista de cámara
+            if (camera.position.y > 50) {
+                camera.position.y = 1.6;
+            } else {
+                camera.position.y = 80;
+            }
+        }
+
+        function toggleSpaceMode() {
+            state.mode = state.mode === 'casa' ? 'espacio' : 'casa';
+            document.getElementById('modeDisplay').textContent = state.mode === 'casa' ? 'Casa 🏠' : 'Espacio 🌌';
+            document.getElementById('modeBtn').textContent = state.mode === 'casa' ? '🏠 CASA' : '🌌 ESPACIO';
+            
+            if (state.mode === 'espacio') {
+                camera.position.y = 100;
+                scene.background = new THREE.Color(0x000011);
+                scene.fog.color.set(0x000011);
+                addStars();
+            } else {
+                camera.position.set(0, 1.6, 5);
+                scene.background = state.nightMode ? new THREE.Color(0x001a33) : new THREE.Color(0x87ceeb);
+                removeStars();
+            }
+        }
+
+        function toggleMode() {
+            toggleSpaceMode();
+        }
+
+        let stars = [];
+        function addStars() {
+            if (stars.length > 0) return;
+            const starsGeometry = new THREE.BufferGeometry();
+            const starPositions = [];
+            for (let i = 0; i < 1000; i++) {
+                const x = (Math.random() - 0.5) * 2000;
+                const y = (Math.random() - 0.5) * 2000;
+                const z = (Math.random() - 0.5) * 2000;
+                starPositions.push(x, y, z);
+            }
+            starsGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(starPositions), 3));
+            const starsMaterial = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 2,
+                sizeAttenuation: true
+            });
+            const starsMesh = new THREE.Points(starsGeometry, starsMaterial);
+            scene.add(starsMesh);
+            stars.push(starsMesh);
+        }
+
+        function removeStars() {
+            stars.forEach(star => scene.remove(star));
+            stars = [];
+        }
+
+        // ========== MOVIMIENTO Y CÁMARA ==========
+        function updateMovement() {
+            const moveSpeed = 0.3;
+            const acceleration = 0.08;
+
+            if (state.mode === 'casa') {
+                // Movimiento en modo casa
+                if (keys['arrowup'] || keys['w']) state.velocity.z -= acceleration;
+                if (keys['arrowdown'] || keys['s']) state.velocity.z += acceleration;
+                if (keys['arrowleft'] || keys['a']) state.velocity.x -= acceleration;
+                if (keys['arrowright'] || keys['d']) state.velocity.x += acceleration;
+
+                // Fricción
+                state.velocity.multiplyScalar(0.92);
+
+                // Límites de velocidad
+                state.velocity.clamp(
+                    new THREE.Vector3(-moveSpeed, -moveSpeed, -moveSpeed),
+                    new THREE.Vector3(moveSpeed, moveSpeed, moveSpeed)
+                );
+
+                // Aplicar movimiento
+                const newPos = camera.position.clone().add(state.velocity);
+                if (Math.abs(newPos.x) < 80 && Math.abs(newPos.z) < 80) {
+                    camera.position.add(state.velocity);
+                }
+
+                document.getElementById('altitude').textContent = camera.position.y.toFixed(1) + 'm';
+            } else {
+                // Movimiento en modo espacio
+                if (keys['arrowup'] || keys['w']) camera.position.y += moveSpeed;
+                if (keys['arrowdown'] || keys['s']) camera.position.y -= moveSpeed;
+                if (keys['arrowleft'] || keys['a']) camera.position.x -= moveSpeed;
+                if (keys['arrowright'] || keys['d']) camera.position.x += moveSpeed;
+            }
+
+            // Rotación de cámara con mouse
+            document.addEventListener('mousemove', (e) => {
+                if (state.mode === 'casa') {
+                    camera.rotation.order = 'YXZ';
+                    camera.rotation.y += (e.movementX || 0) * 0.001;
+                    camera.rotation.x += (e.movementY || 0) * 0.001;
+                    camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.rotation.x));
+                }
+            });
+        }
+
+        // ========== ACTUALIZAR UBICACIÓN ==========
+        function updateLocationDisplay() {
+            const x = camera.position.x.toFixed(1);
+            const z = camera.position.z.toFixed(1);
+            const y = camera.position.y.toFixed(1);
+
+            document.getElementById('locationCoords').textContent = `X: ${x} | Z: ${z} | Y: ${y}`;
+
+            if (camera.position.distanceTo(houseGroup.position) < 15) {
+                document.getElementById('locationName').textContent = '🏠 Tu Casa';
+            } else if (camera.position.distanceTo(treeGroup.position) < 10) {
+                document.getElementById('locationName').textContent = '🌳 El Árbol Mágico';
+            } else if (state.mode === 'espacio') {
+                document.getElementById('locationName').textContent = '🌌 Espacio Profundo';
+            } else {
+                document.getElementById('locationName').textContent = '🌍 Mundo Abierto';
+            }
+        }
+
+        // ========== ANIMACIÓN PRINCIPAL ==========
+        let frameCount = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+
+            frameCount++;
+            updateMovement();
+            updateLocationDisplay();
+
+            // Actualizar tiempo y clima
+            state.time += 0.1;
+            if (state.time >= 24 * 60) state.time = 0;
+            const hours = Math.floor(state.time / 60);
+            const minutes = Math.floor(state.time % 60);
+            document.getElementById('timeDisplay').textContent = 
+                `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+
+            // Velocidad del jugador
+            const speed = state.velocity.length();
+            document.getElementById('velocity').textContent = speed.toFixed(2);
+
+            // Actualizar FPS
+            if (frameCount % 60 === 0) {
+                document.getElementById('fps').textContent = renderer.info.render.frame;
+            }
+
+            // Rotar árbol lentamente
+            treeGroup.rotation.y += 0.0005;
+
+            // Animar manzanas
+            apples.forEach((apple, idx) => {
+                if (!apple.collected) {
+                    apple.mesh.position.y += Math.sin(frameCount * 0.02 + idx) * 0.003;
+                    apple.mesh.rotation.x += 0.01;
+                }
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('res').textContent = window.innerWidth + 'x' + window.innerHeight;
+        });
+
+        animate();
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+</body>
+</html>
